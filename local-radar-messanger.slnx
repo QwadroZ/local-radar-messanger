@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="local-radar-messanger/local-radar-messanger.vcxproj" Id="5b3f0c2e-8a41-4d6e-9f27-3c1a7e5d9b64" />
+</Solution>

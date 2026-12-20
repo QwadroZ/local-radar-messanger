@@ -1,0 +1,24 @@
+# Visual Studio
+.vs/
+x64/
+Debug/
+Release/
+*.user
+*.suo
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.tlog
+*.log
+*.recipe
+*.iobj
+*.ipdb
+*.dll
+*.exe
+*.out
+
+# MinGW / g++
+build/
+a.exe
+a.out
