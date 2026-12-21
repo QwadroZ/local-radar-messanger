@@ -220,7 +220,7 @@ int main(int argc, char* argv[]) {
             print_peers(peers, console_mutex);
             continue;
         }
-        if (line.rfind("/msg", 0) == 0 && (line.size() == 4 || line[4] == ' ')) {
+        if (line.rfind("/msg", 0) == 0 && (line.size() == 4 || line.at(4) == ' ')) {
             send_msg_command(std::string_view(line).substr(4), peers, my_id, my_nickname, console_mutex);
             continue;
         }

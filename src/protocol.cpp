@@ -109,7 +109,7 @@ bool is_valid_sender_id(std::string_view sender_id) noexcept {
     }
 
     std::size_t i = 0;
-    while (i < sender_id.size() && is_digit(sender_id[i])) {
+    while (i < sender_id.size() && is_digit(sender_id.at(i))) {
         ++i;
     }
     if (i == 0) {
@@ -120,7 +120,7 @@ bool is_valid_sender_id(std::string_view sender_id) noexcept {
     }
 
     // Допускается один суффикс вида _N (цифры после подчёркивания).
-    if (sender_id[i] != '_') {
+    if (sender_id.at(i) != '_') {
         return false;
     }
     ++i;
@@ -128,7 +128,7 @@ bool is_valid_sender_id(std::string_view sender_id) noexcept {
         return false;
     }
     while (i < sender_id.size()) {
-        if (!is_digit(sender_id[i])) {
+        if (!is_digit(sender_id.at(i))) {
             return false;
         }
         ++i;
@@ -195,16 +195,16 @@ std::optional<Packet> parse_packet(std::string_view raw, bool tcp) noexcept {
         if (found == std::string_view::npos) {
             return std::nullopt;
         }
-        sep[i] = found;
+        sep.at(i) = found;
         search_pos = found + 1;
     }
 
-    const std::string_view signature = raw.substr(0, sep[0]);
-    const std::string_view version = raw.substr(sep[0] + 1, sep[1] - sep[0] - 1);
-    const std::string_view type_text = raw.substr(sep[1] + 1, sep[2] - sep[1] - 1);
-    const std::string_view sender_id = raw.substr(sep[2] + 1, sep[3] - sep[2] - 1);
-    const std::string_view nickname = raw.substr(sep[3] + 1, sep[4] - sep[3] - 1);
-    const std::string_view payload = raw.substr(sep[4] + 1);
+    const std::string_view signature = raw.substr(0, sep.at(0));
+    const std::string_view version = raw.substr(sep.at(0) + 1, sep.at(1) - sep.at(0) - 1);
+    const std::string_view type_text = raw.substr(sep.at(1) + 1, sep.at(2) - sep.at(1) - 1);
+    const std::string_view sender_id = raw.substr(sep.at(2) + 1, sep.at(3) - sep.at(2) - 1);
+    const std::string_view nickname = raw.substr(sep.at(3) + 1, sep.at(4) - sep.at(3) - 1);
+    const std::string_view payload = raw.substr(sep.at(4) + 1);
 
     if (signature != kSignature || version != kVersion) {
         return std::nullopt;

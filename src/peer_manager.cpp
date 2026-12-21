@@ -5,7 +5,7 @@
 void PeerManager::upsert(const std::string& sender_id, const std::string& nickname, const std::string& ip) {
     const auto now = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(mutex_);
-    peers_[sender_id] = PeerInfo{nickname, ip, now};
+    peers_.insert_or_assign(sender_id, PeerInfo{nickname, ip, now});
 }
 
 void PeerManager::remove(const std::string& sender_id) {
