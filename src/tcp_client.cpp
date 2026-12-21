@@ -2,18 +2,19 @@
 
 #include "protocol.hpp"
 
-namespace {
+#include <optional>
+#include <string_view>
 
-std::string error_text(const char* stage, int code) {
+std::string TcpClient::error_text(std::string_view stage, int code) {
     return std::string(stage) + " (код " + std::to_string(code) + ")";
 }
 
 // Неблокирующий connect с ожиданием через select: не даём программе зависнуть
 // на системном таймауте, если получатель недоступен.
-bool connect_with_timeout(net::Socket socket,
-                          const sockaddr_in& addr,
-                          int timeout_ms,
-                          std::string& reason) {
+bool TcpClient::connect_with_timeout(net::Socket socket,
+                                     const sockaddr_in& addr,
+                                     int timeout_ms,
+                                     std::string& reason) {
     if (!net::set_non_blocking(socket, true)) {
         reason = error_text("ioctlsocket/fcntl", net::last_error());
         return false;
@@ -64,8 +65,6 @@ bool connect_with_timeout(net::Socket socket,
     }
     return true;
 }
-
-} // namespace
 
 TcpClient::~TcpClient() {
     close();
@@ -119,8 +118,8 @@ SendResult TcpClient::send_message(const std::string& ip,
 
     close();
 
-    const auto ack = ittop::parse_packet(reply, true);
-    if (!ack.has_value() || ack->type != ittop::PacketType::Ack) {
+    const std::optional<ittop::Packet> ack = ittop::parse_packet(reply, true);
+    if (!ack.has_value() || ack.value().type != ittop::PacketType::Ack) {
         return {false, "получатель прислал некорректный ACK"};
     }
     return {true, ""};

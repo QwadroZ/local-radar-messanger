@@ -23,6 +23,21 @@ public:
     void run(const std::atomic<bool>& stop);
 
 private:
+    // RAII-обёртка клиентского сокета: closesocket/close в деструкторе.
+    class SocketGuard {
+    public:
+        explicit SocketGuard(net::Socket socket) noexcept;
+        ~SocketGuard();
+
+        SocketGuard(const SocketGuard&) = delete;
+        SocketGuard& operator=(const SocketGuard&) = delete;
+
+        net::Socket get() const noexcept;
+
+    private:
+        net::Socket socket_;
+    };
+
     void handle_client(net::Socket client_socket);
     void close() noexcept;
 

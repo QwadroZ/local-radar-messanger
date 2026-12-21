@@ -1,8 +1,6 @@
 #include "udp_socket.hpp"
 
-namespace {
 constexpr std::size_t kReceiveBufferBytes = 2048;
-}
 
 UdpSocket::~UdpSocket() {
     close();
@@ -78,23 +76,23 @@ bool UdpSocket::recv_from(std::string& data, std::string& sender_ip) const {
         return false;
     }
 
-    char buffer[kReceiveBufferBytes];
+    std::string buffer(kReceiveBufferBytes, '\n');
     sockaddr_in from{};
     net::SockLen from_len = sizeof(from);
 
     const int received = static_cast<int>(::recvfrom(
-        sock_, buffer, static_cast<int>(sizeof(buffer)), 0,
+        sock_, buffer.data(), static_cast<int>(buffer.size()), 0,
         reinterpret_cast<sockaddr*>(&from), &from_len));
     if (received <= 0) {
         return false; // таймаут SO_RCVTIMEO или ошибка
     }
 
-    char ip_text[INET_ADDRSTRLEN]{};
-    if (::inet_ntop(AF_INET, &from.sin_addr, ip_text, sizeof(ip_text)) == nullptr) {
+    std::string ip_text(INET_ADDRSTRLEN, '\0');
+    if (::inet_ntop(AF_INET, &from.sin_addr, ip_text.data(), ip_text.size()) == nullptr) {
         return false;
     }
 
-    data.assign(buffer, static_cast<std::size_t>(received));
-    sender_ip = ip_text;
+    data.assign(buffer.data(), static_cast<std::size_t>(received));
+    sender_ip = ip_text.c_str();
     return true;
 }

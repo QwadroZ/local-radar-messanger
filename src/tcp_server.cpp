@@ -3,33 +3,20 @@
 #include "protocol.hpp"
 
 #include <iostream>
+#include <optional>
 #include <utility>
 
-namespace {
+TcpServer::SocketGuard::SocketGuard(net::Socket socket) noexcept : socket_(socket) {}
 
-// RAII-обёртка клиентского сокета: closesocket/close в деструкторе.
-class SocketGuard {
-public:
-    explicit SocketGuard(net::Socket socket) noexcept : socket_(socket) {}
-
-    ~SocketGuard() {
-        if (socket_ != net::kInvalidSocket) {
-            net::close_socket(socket_);
-        }
+TcpServer::SocketGuard::~SocketGuard() {
+    if (socket_ != net::kInvalidSocket) {
+        net::close_socket(socket_);
     }
+}
 
-    SocketGuard(const SocketGuard&) = delete;
-    SocketGuard& operator=(const SocketGuard&) = delete;
-
-    net::Socket get() const noexcept {
-        return socket_;
-    }
-
-private:
-    net::Socket socket_;
-};
-
-} // namespace
+net::Socket TcpServer::SocketGuard::get() const noexcept {
+    return socket_;
+}
 
 TcpServer::TcpServer(std::string my_id, std::string my_nickname, std::mutex& console_mutex)
     : my_id_(std::move(my_id)),
@@ -117,19 +104,19 @@ void TcpServer::handle_client(net::Socket client_socket) {
         return; // таймаут, обрыв или строка без '\n' длиннее лимита
     }
 
-    const auto packet = ittop::parse_packet(raw_line, true);
-    if (!packet.has_value() || packet->type != ittop::PacketType::Msg) {
+    const std::optional<ittop::Packet> packet = ittop::parse_packet(raw_line, true);
+    if (!packet.has_value() || packet.value().type != ittop::PacketType::Msg) {
         return; // битые данные молча отбрасываем
     }
 
     {
         std::lock_guard<std::mutex> lock(console_mutex_);
-        std::cout << "\n[MSG] " << packet->nickname << " (" << packet->sender_id << "): "
-                  << packet->payload << '\n' << std::flush;
+        std::cout << "\n[MSG] " << packet.value().nickname << " (" << packet.value().sender_id << "): "
+                  << packet.value().payload << '\n' << std::flush;
     }
 
-    const auto ack = ittop::build_ack(my_id_, my_nickname_);
+    const std::optional<std::string> ack = ittop::build_ack(my_id_, my_nickname_);
     if (ack.has_value()) {
-        net::send_all(guard.get(), *ack);
+        net::send_all(guard.get(), ack.value());
     }
 }

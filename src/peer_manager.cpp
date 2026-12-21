@@ -1,9 +1,7 @@
 #include "peer_manager.hpp"
 
-#include <algorithm>
-
 void PeerManager::upsert(const std::string& sender_id, const std::string& nickname, const std::string& ip) {
-    const auto now = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(mutex_);
     peers_.insert_or_assign(sender_id, PeerInfo{nickname, ip, now});
 }
@@ -14,20 +12,20 @@ void PeerManager::remove(const std::string& sender_id) {
 }
 
 void PeerManager::remove_expired(std::chrono::seconds timeout) {
-    const auto now = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lock(mutex_);
-    for (auto it = peers_.begin(); it != peers_.end();) {
+    for (std::map<std::string, PeerInfo>::iterator it = peers_.begin(); it != peers_.end();) {
         if (now - it->second.last_seen > timeout) {
             it = peers_.erase(it);
         } else {
-            ++it;
+            it++;
         }
     }
 }
 
 std::optional<PeerInfo> PeerManager::find(const std::string& sender_id) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    const auto it = peers_.find(sender_id);
+    const std::map<std::string, PeerInfo>::const_iterator it = peers_.find(sender_id);
     if (it == peers_.end()) {
         return std::nullopt;
     }
@@ -39,12 +37,9 @@ std::vector<std::pair<std::string, PeerInfo>> PeerManager::list() const {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         result.reserve(peers_.size());
-        for (const auto& entry : peers_) {
+        for (const std::pair<const std::string, PeerInfo>& entry : peers_) {
             result.push_back(entry);
         }
     }
-    std::sort(result.begin(), result.end(), [](const auto& left, const auto& right) {
-        return left.first < right.first;
-    });
     return result;
 }

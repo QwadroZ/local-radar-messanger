@@ -1,16 +1,16 @@
 #include "protocol.hpp"
 
 #include <array>
+#include <optional>
+#include <string_view>
 
 namespace ittop {
 
-namespace {
-
-bool is_digit(char ch) noexcept {
+static bool is_digit(char ch) noexcept {
     return ch >= '0' && ch <= '9';
 }
 
-bool has_forbidden_chars(std::string_view text, bool forbid_pipe) noexcept {
+static bool has_forbidden_chars(std::string_view text, bool forbid_pipe) noexcept {
     for (char ch : text) {
         if (ch == '\0' || ch == '\r' || ch == '\n') {
             return true;
@@ -22,14 +22,14 @@ bool has_forbidden_chars(std::string_view text, bool forbid_pipe) noexcept {
     return false;
 }
 
-bool is_type_allowed(PacketType type, bool tcp) noexcept {
+static bool is_type_allowed(PacketType type, bool tcp) noexcept {
     if (tcp) {
         return type == PacketType::Msg || type == PacketType::Ack;
     }
     return type == PacketType::Hello || type == PacketType::Bye;
 }
 
-std::optional<std::string> build(PacketType type,
+static std::optional<std::string> build(PacketType type,
                                  std::string_view sender_id,
                                  std::string_view nickname,
                                  std::string_view payload,
@@ -71,8 +71,6 @@ std::optional<std::string> build(PacketType type,
     return result;
 }
 
-} // namespace
-
 std::string_view type_to_string(PacketType type) noexcept {
     switch (type) {
     case PacketType::Hello:
@@ -110,7 +108,7 @@ bool is_valid_sender_id(std::string_view sender_id) noexcept {
 
     std::size_t i = 0;
     while (i < sender_id.size() && is_digit(sender_id.at(i))) {
-        ++i;
+        i++;
     }
     if (i == 0) {
         return false;
@@ -123,7 +121,7 @@ bool is_valid_sender_id(std::string_view sender_id) noexcept {
     if (sender_id.at(i) != '_') {
         return false;
     }
-    ++i;
+    i++;
     if (i == sender_id.size()) {
         return false;
     }
@@ -131,7 +129,7 @@ bool is_valid_sender_id(std::string_view sender_id) noexcept {
         if (!is_digit(sender_id.at(i))) {
             return false;
         }
-        ++i;
+        i++;
     }
     return true;
 }
@@ -190,7 +188,7 @@ std::optional<Packet> parse_packet(std::string_view raw, bool tcp) noexcept {
     // Делим строку ровно по первым пяти '|': символ '|' внутри текста MSG сохраняется.
     std::array<std::size_t, 5> sep{};
     std::size_t search_pos = 0;
-    for (std::size_t i = 0; i < sep.size(); ++i) {
+    for (std::size_t i = 0; i < sep.size(); i++) {
         const std::size_t found = raw.find('|', search_pos);
         if (found == std::string_view::npos) {
             return std::nullopt;
@@ -210,15 +208,15 @@ std::optional<Packet> parse_packet(std::string_view raw, bool tcp) noexcept {
         return std::nullopt;
     }
 
-    const auto type = type_from_string(type_text);
-    if (!type.has_value() || !is_type_allowed(*type, tcp)) {
+    const std::optional<PacketType> type = type_from_string(type_text);
+    if (!type.has_value() || !is_type_allowed(type.value(), tcp)) {
         return std::nullopt;
     }
     if (!is_valid_sender_id(sender_id) || !is_valid_nickname(nickname)) {
         return std::nullopt;
     }
 
-    if (*type == PacketType::Msg) {
+    if (type.value() == PacketType::Msg) {
         if (!is_valid_text(payload)) {
             return std::nullopt;
         }
@@ -226,7 +224,7 @@ std::optional<Packet> parse_packet(std::string_view raw, bool tcp) noexcept {
         return std::nullopt;
     }
 
-    return Packet{*type, std::string(sender_id), std::string(nickname), std::string(payload)};
+    return Packet{type.value(), std::string(sender_id), std::string(nickname), std::string(payload)};
 }
 
 } // namespace ittop

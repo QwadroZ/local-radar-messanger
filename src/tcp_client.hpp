@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 struct SendResult {
     bool delivered = false;
@@ -26,6 +27,15 @@ public:
                             int timeout_ms = 3000);
 
 private:
+    static std::string error_text(std::string_view stage, int code);
+
+    // Неблокирующий connect с ожиданием через select: не даём программе зависнуть
+    // на системном таймауте, если получатель недоступен.
+    static bool connect_with_timeout(net::Socket socket,
+                                     const sockaddr_in& addr,
+                                     int timeout_ms,
+                                     std::string& reason);
+
     void close() noexcept;
 
     net::Socket socket_ = net::kInvalidSocket;

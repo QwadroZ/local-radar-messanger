@@ -248,7 +248,7 @@ RAII-обёртка инициализации сетевой подсистем
 | `std::optional<PeerInfo> find(id) const` | Ищет пользователя по ID; `std::nullopt`, если нет. |
 | `std::vector<std::pair<std::string, PeerInfo>> list() const` | Возвращает копию всех записей, отсортированную по `SENDER_ID` (лексикографически). |
 
-Каждый метод берёт `std::lock_guard<std::mutex> lock(mutex_);`. В `list()` копирование выполняется под мьютексом, а сортировка — уже после его освобождения.
+Каждый метод берёт `std::lock_guard<std::mutex> lock(mutex_);`. В `list()` копирование выполняется под мьютексом; записи уже упорядочены по `SENDER_ID`, так как хранятся в `std::map`, поэтому отдельная сортировка не нужна.
 
 ### 2.6 Класс `UdpSocket` (файлы `udp_socket.hpp/.cpp`)
 
@@ -291,7 +291,7 @@ RAII-обёртка UDP-сокета. Копирование запрещено.
 | `void handle_client(net::Socket)` (private) | Обработка одного клиента: RAII-обёртка `SocketGuard`, таймауты 3 с, `recv_line`, `parse_packet(..., true)`, проверка типа `MSG`, печать `[MSG] ник (ID): текст` под `console_mutex_`, отправка `ACK`. Битые пакеты и не-`MSG` молча отбрасываются. |
 | `void close() noexcept` (private) | Закрывает слушающий сокет, если открыт. |
 
-Внутренний класс `SocketGuard` (в `.cpp`) — RAII для клиентского сокета: закрывает его в деструкторе при любом выходе из `handle_client`.
+Вложенный приватный класс `TcpServer::SocketGuard` (объявлен в `tcp_server.hpp`, определён в `tcp_server.cpp`) — RAII для клиентского сокета: закрывает его в деструкторе при любом выходе из `handle_client`.
 
 Сервер обрабатывает клиентов последовательно: пока идёт `handle_client`, новые подключения ждут в очереди `listen`. Таймауты 3 с не дают «молчащему» клиенту заблокировать сервер навсегда.
 
@@ -314,7 +314,7 @@ RAII-обёртка UDP-сокета. Копирование запрещено.
 | `SendResult send_message(ip, port, packet, timeout_ms = 3000)` | Создаёт TCP-сокет, подключается с таймаутом, ставит `SO_RCVTIMEO`/`SO_SNDTIMEO`, отправляет `packet` через `send_all`, читает ответ через `recv_line`, закрывает сокет, разбирает ответ и проверяет, что это `ACK`. |
 | `void close() noexcept` (private) | Закрывает сокет, если открыт. |
 
-Внутренние функции (в `.cpp`):
+Приватные статические методы `TcpClient` (объявлены в `tcp_client.hpp`, определены в `tcp_client.cpp`):
 - `error_text(stage, code)` — формирует строку вида `"connect (код 10060)"`;
 - `connect_with_timeout(socket, addr, timeout_ms, reason)` — неблокирующий `connect`: переводит сокет в неблокирующий режим, вызывает `connect`, при `WSAEWOULDBLOCK`/`EINPROGRESS` ждёт через `select` (`write_set` и `error_set`) до `timeout_ms`, проверяет результат через `getsockopt(SO_ERROR)` и возвращает блокирующий режим.
 
@@ -343,7 +343,7 @@ RAII (Resource Acquisition Is Initialization) — ресурс захватыв�
 2. **`UdpSocket`** — дескриптор создаётся в `open_*`, закрывается в `~UdpSocket()` через `close()`. `close()` идемпотентна: проверяет `sock_ != kInvalidSocket`, закрывает и сбрасывает в `kInvalidSocket`.
 3. **`TcpServer`** — слушающий сокет закрывается в деструкторе; `start()` сначала вызывает `close()`, чтобы не потерять старый дескриптор.
 4. **`TcpClient`** — клиентский сокет закрывается в деструкторе; в `send_message` явный `close()` вызывается перед разбором ответа и в каждой ветке ошибки.
-5. **`SocketGuard`** (внутри `tcp_server.cpp`) — локальная RAII-обёртка для клиентского сокета в `handle_client`: при любом `return` (таймаут, битый пакет, не-`MSG`, успех) сокет будет закрыт.
+5. **`TcpServer::SocketGuard`** (вложенный приватный класс `TcpServer`) — RAII-обёртка для клиентского сокета в `handle_client`: при любом `return` (таймаут, битый пакет, не-`MSG`, успех) сокет будет закрыт.
 6. **`std::lock_guard<std::mutex>`** — блокировка мьютекса в конструкторе, разблокировка в деструкторе; нельзя забыть `unlock` или выйти из функции с захваченным мьютексом.
 7. **`std::thread` + `join()`** — потоки обязательно дожидаются завершения; без `join`/`detach` деструктор `std::thread` вызвал бы `std::terminate`.
 
@@ -362,7 +362,7 @@ RAII (Resource Acquisition Is Initialization) — ресурс захватыв�
 | `stop` | `main` (`store(true)`) | все фоновые потоки (`load()`) | `std::atomic<bool>` |
 
 Особенности реализации:
-- **Гранулярность.** Мьютекс `PeerManager` держится только на время операций с `std::map`, а не на время сетевых вызовов или печати. В `list()` копия таблицы делается под замком, а сортировка — уже без него.
+- **Гранулярность.** Мьютекс `PeerManager` держится только на время операций с `std::map`, а не на время сетевых вызовов или печати. В `list()` копия таблицы делается под замком; отдельная сортировка не нужна, потому что `std::map` уже хранит записи по возрастанию ключа.
 - **Отсутствие вложенных блокировок.** Ни один код не держит одновременно `console_mutex` и `mutex_` `PeerManager`: сначала вызывается `peers.list()`/`peers.find()` (мьютекс пиров берётся и отпускается), затем отдельно берётся `console_mutex` для печати. Поэтому взаимная блокировка (deadlock) невозможна.
 - **`std::atomic<bool> stop`** вместо обычного `bool`: запись из одного потока и чтение из других без синхронизации — это гонка данных и неопределённое поведение. `atomic` гарантирует корректную видимость изменения между потоками.
 - **Потоки создаются с передачей аргументов по ссылке** через `std::ref`/`std::cref`, потому что `std::thread` по умолчанию копирует аргументы (а `PeerManager`, `std::mutex`, `std::atomic` копировать нельзя).
@@ -498,7 +498,7 @@ B: UdpListener
 **Этап 3. Команда `/list`.**
 
 ```text
-main: peers.list() -> копия map под мьютексом, сортировка по SENDER_ID
+main: peers.list() -> копия map под мьютексом (уже упорядочена по SENDER_ID)
 main: lock(console_mutex) -> печать "ID | ник | IP | N с назад"
 ```
 
@@ -524,7 +524,7 @@ B (TcpServer::run -> handle_client):
   lock(console_mutex) -> cout << "[MSG] Sergey (1205_1): Привет!"
   build_ack("1205_2", "Petr") -> "ITTOP|1|ACK|1205_2|Petr|\n"
   send_all(ACK)
-  SocketGuard закрывает client_socket
+  TcpServer::SocketGuard закрывает client_socket
 
 A (TcpClient):
   recv_line() -> "ITTOP|1|ACK|1205_2|Petr|\n"
