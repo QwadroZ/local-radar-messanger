@@ -90,3 +90,4 @@ TCP 49500: ITTOP|1|ACK|1206|Petr|\n
 
 - [DOCUMENTATION.md](DOCUMENTATION.md) — устройство программы: сборка и запуск, архитектура и классы, приёмы программирования, схема взаимодействия потоков и протоколов.
 - [docs/wireshark/README.md](docs/wireshark/README.md) — трёхэтапное TCP-рукопожатие в Wireshark: скриншоты и пояснения, файл захвата `handshake.pcap`.
+- [docs/functions/README.md](docs/functions/README.md) — таблица всех функций и методов проекта с кратким описанием.
